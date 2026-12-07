@@ -312,11 +312,16 @@ sub persistPlaybackStateForPowerOff {
 	# when powering on.
 	$cprefs->set('playingAtPowerOff', $client->isPlaying(1));
 
-	if ($client->isPlaying(1)) {
-		$client = $client->controller;
-		my $position = $client->playingSong()->canSeek() ? $client->playingSongElapsed() : 0;
+	# Keep the position of a playing or paused track, to resume from it on reconnect.
+	my $controller = $client->controller;
+	my $song = $controller->playingSong();
+
+	if (!$controller->isStopped() && $song) {
+		my $position = $song->canSeek() ? $controller->playingSongElapsed() : 0;
 		$cprefs->set('positionAtDisconnect', $position);
 		main::INFOLOG && $log->is_info && $log->info("disconnected player position $position secs");
+	} else {
+		$cprefs->remove('positionAtDisconnect');
 	}
 }
 

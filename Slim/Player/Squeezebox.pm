@@ -77,20 +77,37 @@ sub reconnect {
 	# paused, then stop.
 
 	my $controller = $client->controller();
+	my $cprefs = $prefs->client($client);
+
+	# Position saved when the player vanished, only valid for this reconnection
+	my $position = $cprefs->get('positionAtDisconnect');
+	$cprefs->remove('positionAtDisconnect');
 
 	if (!defined $reconnect) {
 
-		# Reconnection of a forgotten client, need to take resume position from
-		# the preferences
+		# Reconnection of a forgotten client: restore its paused position, as a power off would have kept it
+		if (defined $position && $cprefs->get('powerOnResume') =~ /^Pause/ && !$client->isSynced()) {
+			$controller->pauseAt(Slim::Player::Source::playingSongIndex($client), $position);
+		}
+
 		if ($client->power()) {
 			# Don't try to resume if we are synced, we might confuse others who have
 			# moved on. I think playerActive is not need should Sync::restoreSync be
 			# removed from Client::startup.
-			$client->resumeOnPower(1) if $controller->onlyActivePlayer($client);
+			$client->resumeOnPower($position) if $controller->onlyActivePlayer($client);
 			$controller->playerActive($client);
 		}
 
 	} else {
+
+		# A paused player that rebooted lost its stream: restore its paused position instead
+		my $restorePaused = !$reconnect && defined $position && $controller->isPaused() && !$client->isSynced();
+
+		if ($restorePaused) {
+			my $index = Slim::Player::Source::playingSongIndex($client);
+			$controller->stop();
+			$controller->pauseAt($index, $position);
+		}
 
 		if ($client->power()) {
 			$client->resumeOnPower();
@@ -99,7 +116,7 @@ sub reconnect {
 
 		# Disconnected but not forgotten clients may need a restart or a proper stop
 		if (!$reconnect) {
-			if ($controller->onlyActivePlayer($client)) {
+			if (!$restorePaused && $controller->onlyActivePlayer($client)) {
 				main::INFOLOG && $sourcelog->is_info && $sourcelog->info($client->id . " restarting play on pseudo-reconnect at "
 					. ($bytes_received ? $bytes_received : 0));
 				$controller->playerReconnect($bytes_received);

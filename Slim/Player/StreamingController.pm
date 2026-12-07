@@ -2216,6 +2216,26 @@ sub jumpToTime {
 	_eventAction($_[0], 'JumpToTime', {newtime => $_[1], restartIfNoSeek => $_[2]});
 }
 
+# Put a stopped player in pause at $time in song $index, without streaming: resume will seek there
+sub pauseAt {
+	my ($self, $index, $time) = @_;
+
+	return unless isStopped($self);
+
+	resetSongqueue($self, $index);
+
+	# Remote songs must go through getNextTrack before streaming, which resume would skip
+	my $song = playingSong($self);
+	return unless $song && !$song->isRemote() && $song->canSeek();
+
+	main::INFOLOG && $log->info($self->{'masterId'}, ": index=$index time=$time");
+
+	$self->{'resumeTime'} = $time;
+	_setPlayingState($self, PAUSED);
+
+	Slim::Control::Request::notifyFromArray( $self->master(), ['playlist', 'pause', 1] );
+}
+
 
 ####################################################################
 # Incoming events - <<interface>> PlayerNotificationHandler

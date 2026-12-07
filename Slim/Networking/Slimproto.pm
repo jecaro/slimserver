@@ -312,7 +312,7 @@ sub persistPlaybackStateForPowerOff {
 	# when powering on.
 	$cprefs->set('playingAtPowerOff', $client->isPlaying(1));
 
-	if ($client->isPlaying(1)) {
+	if ($client->isPlaying(1) || $client->isPaused()) {
 		$client = $client->controller;
 		my $position = $client->playingSong()->canSeek() ? $client->playingSongElapsed() : 0;
 		$cprefs->set('positionAtDisconnect', $position);

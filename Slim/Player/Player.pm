@@ -299,7 +299,7 @@ sub power {
 }
 
 sub resumeOnPower {
-	my ($client, $connect) = @_;
+	my ($client, $position) = @_;
 
 	if (!$client->controller->isPlaying()) {
 		my ($resumeOn) = $prefs->client($client)->get('powerOnResume') =~ /-(.*)On/;
@@ -313,9 +313,8 @@ sub resumeOnPower {
 			&& $prefs->client($client)->get('playingAtPowerOff')) {
 			# play even if current playlist item is a remote url (bug 7426)
 			# but only if we were playing at power-off (bug 7061)
-			if ($connect) {
+			if (defined $position && $client->isStopped()) {
 				my $index = Slim::Player::Source::playingSongIndex($client);
-				my $position = $prefs->client($client)->get('positionAtDisconnect');
 				$client->execute(["playlist","jump", $index, 1, 0, { timeOffset => $position}]);
 			} else {
 				$client->execute(["play"]); # will resume if paused
